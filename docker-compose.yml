@@ -1,0 +1,38 @@
+services:
+  api:
+    build: .
+    env_file: .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./private-key.pem:/app/private-key.pem:ro
+    depends_on: [redis, postgres]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  worker:
+    build: .
+    env_file: .env
+    command: ["rq", "worker", "reviews", "--url", "redis://redis:6379/0"]
+    volumes:
+      - ./private-key.pem:/app/private-key.pem:ro
+    depends_on: [redis, postgres]
+
+  redis:
+    image: redis:7-alpine
+
+  postgres:
+    # pgvector image so the RAG step (week 2) needs no database change
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: reviewer
+      POSTGRES_PASSWORD: reviewer
+      POSTGRES_DB: reviewer
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
